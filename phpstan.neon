@@ -1,0 +1,10 @@
+includes:
+    # What the package hands to the apps that install it: the stub for the macro.
+    - extension.neon
+
+parameters:
+    level: 8
+    paths:
+        - src
+        # Calls the macro: without the stub the analysis fails here.
+        - workbench/app

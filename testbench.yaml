@@ -1,0 +1,18 @@
+providers:
+  - Mmoollllee\FilamentFallbackPlaceholder\FilamentFallbackPlaceholderServiceProvider
+  - Workbench\App\Providers\DemoPanelProvider
+
+env:
+  # The workbench has no database: `composer serve` keeps its cache in files.
+  - CACHE_STORE=file
+
+workbench:
+  start: /demo
+  discovers:
+    web: true
+    views: true
+  build:
+    - asset-publish
+    - filament-assets
+  assets:
+    - laravel-assets

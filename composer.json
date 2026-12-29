@@ -1,0 +1,99 @@
+{
+    "name": "mmoollllee/filament-fallback-placeholder",
+    "description": "Shows the value that applies while a Filament form field is empty, a default or an inherited one, as its placeholder, and lets the right arrow key take it over as input.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "filamentphp",
+        "filament",
+        "laravel",
+        "forms",
+        "placeholder",
+        "default",
+        "inherited"
+    ],
+    "homepage": "https://github.com/mmoollllee/filament-fallback-placeholder",
+    "authors": [
+        {
+            "name": "Moritz Graf",
+            "email": "info@moritz-graf.de",
+            "homepage": "https://moritz-graf.de"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "filament/forms": "^5.0"
+    },
+    "require-dev": {
+        "codewithkyrian/filament-date-range": "dev-main",
+        "filament/filament": "^5.0",
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.0",
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^4.0",
+        "pestphp/pest-plugin-browser": "^4.0",
+        "pestphp/pest-plugin-laravel": "^4.0",
+        "phpstan/extension-installer": "^1.4"
+    },
+    "conflict": {
+        "livewire/livewire": "<4.0.2"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/mmoollllee/filament-date-range"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Mmoollllee\\FilamentFallbackPlaceholder\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Mmoollllee\\FilamentFallbackPlaceholder\\Tests\\": "tests/",
+            "Workbench\\App\\": "workbench/app/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Mmoollllee\\FilamentFallbackPlaceholder\\FilamentFallbackPlaceholderServiceProvider"
+            ]
+        },
+        "phpstan": {
+            "includes": [
+                "extension.neon"
+            ]
+        }
+    },
+    "scripts": {
+        "post-autoload-dump": [
+            "@clear",
+            "@prepare"
+        ],
+        "clear": "@php vendor/bin/testbench package:purge-skeleton --ansi",
+        "prepare": "@php vendor/bin/testbench package:discover --ansi",
+        "build": "@php vendor/bin/testbench workbench:build --ansi",
+        "serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "@build",
+            "@php vendor/bin/testbench serve --ansi"
+        ],
+        "test": [
+            "@clear",
+            "@php vendor/bin/pest"
+        ],
+        "analyse": "phpstan analyse",
+        "format": "pint"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

@@ -1,0 +1,20 @@
+<?php
+
+// Larastan reads the macros of Laravel's Macroable only, not those of Filament's.
+
+namespace Filament\Support\Concerns {
+    trait Macroable
+    {
+        /** @param-closure-this static $macro */
+        public static function macro(string $name, callable $macro): void {}
+    }
+}
+
+namespace Filament\Forms\Components {
+    /**
+     * Registered by Mmoollllee\FilamentFallbackPlaceholder\FallbackPlaceholder.
+     *
+     * @method $this fallbackPlaceholder(string|\Closure|null $value, string|\Closure|null $example = null)
+     */
+    class Field {}
+}
