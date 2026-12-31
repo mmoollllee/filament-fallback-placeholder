@@ -5,6 +5,22 @@ All notable changes to `mmoollllee/filament-fallback-placeholder` will be docume
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **The right arrow key no longer takes over an outdated placeholder while
+  Livewire has not sent the change of the field before yet.** The script knew
+  of a request only once it was sent. Livewire collects changes for five
+  milliseconds first, and holds one back while another request of the same
+  component is on its way: a key pressed in that time, or one that waited for
+  the request before, took the placeholder as it was before the change. The
+  script now counts a change from the moment Livewire is told of it. If the
+  last thing the key waits for is cancelled before it is sent, no answer
+  comes, and the key is forgotten.
+
+Publish the script again after the update: `php artisan filament:assets`.
+
 ## [0.1.0] — 2026-12-29
 
 ### Added

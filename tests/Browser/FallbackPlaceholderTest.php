@@ -76,6 +76,12 @@ function livewireStateOf(AwaitableWebpage $page, string $selector, string $prope
     return $page->script(wireOf($selector).'.'.$property);
 }
 
+/** The right arrow key in the watched field, as a JavaScript expression: within the same moment as what stands before it. */
+function pressRightArrow(): string
+{
+    return "window.watched.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))";
+}
+
 /** Every answer of the server takes a second from now on, as over a slow connection. */
 function slowDownAnswers(AwaitableWebpage $page): void
 {
@@ -245,7 +251,7 @@ it('registers nothing when the script runs once more', function (): void {
         (() => {
             window.registrations = 0;
 
-            for (const [target, method] of [[document, 'addEventListener'], [window.Livewire, 'interceptMessage']]) {
+            for (const [target, method] of [[document, 'addEventListener'], [window.Livewire, 'interceptAction'], [window.Livewire, 'interceptMessage']]) {
                 const register = target[method];
 
                 target[method] = (...registration) => { window.registrations++; return register.apply(target, registration); };
@@ -289,6 +295,127 @@ it('takes over what applies now, though the answer about the field before is sti
     // Its component is the one of the template it was moved out of.
     'in a field that is teleported to the end of the page' => ['/late', '#first-company', '#first-teleported', 'invoiceRecipient'],
 ]);
+
+it('waits for a change that Livewire has not sent yet', function (): void {
+    $page = visit('/late')->assertPathIs('/late');
+    waitUntil($page, 'window.isScriptLoaded === true');
+    slowDownAnswers($page);
+    watchField($page, '#first-invoice-recipient');
+
+    // Livewire collects changes for five milliseconds before it sends them: the key comes within those.
+    $page->script(wireOf('#first-company').".\$set('company', 'Papierfink KG'); ".pressRightArrow().'; undefined');
+
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 0, 'value' => '']);
+
+    waitUntil($page, "window.watched.placeholder === 'Papierfink KG'");
+
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 1, 'value' => 'Papierfink KG']);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('waits for a change that Livewire holds back behind another request', function (): void {
+    $page = visit('/late')->assertPathIs('/late');
+    waitUntil($page, 'window.isScriptLoaded === true');
+    slowDownAnswers($page);
+
+    // A request of the component is on its way: Livewire sends the company only after its answer.
+    $page->script(wireOf('#first-company').'.$refresh() && undefined');
+    $page->wait(0.2);
+    $page->fill('#first-company', 'Papierfink KG')->keys('#first-company', 'Tab');
+    $page->wait(0.2);
+    watchField($page, '#first-invoice-recipient');
+    $page->keys('#first-invoice-recipient', 'ArrowRight');
+
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 0, 'value' => '']);
+
+    waitUntil($page, "window.watched.placeholder === 'Papierfink KG'");
+
+    // The first answer did not know the company yet.
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 1, 'value' => 'Papierfink KG'])
+        ->and(livewireStateOf($page, '#first-company', 'invoiceRecipient'))->toBe('Papierfink KG');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('forgets the key when the request is cancelled before it is sent', function (): void {
+    $wire = wireOf('#first-company');
+    $page = visit('/late')->assertPathIs('/late');
+    waitUntil($page, 'window.isScriptLoaded === true');
+    watchField($page, '#first-invoice-recipient');
+
+    // As Filament cancels what it loads later: within the interceptor, where Livewire tells nobody else of the end.
+    $page->script("(() => { const wire = {$wire}; let isFirst = true; wire.\$interceptMessage(({ cancel }) => { isFirst && cancel(); isFirst = false }); window.Livewire.fireAction(wire, '\$refresh', [], { async: true }).catch(() => {}); ".pressRightArrow().' })()');
+    $page->wait(0.3);
+
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 0, 'value' => '']);
+
+    // The next answer about the component is not one the key waited for.
+    $page->script($wire.'.$refresh().then(() => { window.isAnswered = true }); undefined');
+    waitUntil($page, 'window.isAnswered === true');
+
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 0, 'value' => ''])
+        ->and($page->script('document.activeElement === window.watched'))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('keeps waiting for the answer when an action of the component is cancelled meanwhile', function (): void {
+    $wire = wireOf('#first-company');
+    $page = visit('/late')->assertPathIs('/late');
+    waitUntil($page, 'window.isScriptLoaded === true');
+    slowDownAnswers($page);
+
+    $page->fill('#first-company', 'Papierfink KG')->keys('#first-company', 'Tab');
+    $page->wait(0.2);
+    watchField($page, '#first-invoice-recipient');
+    $page->keys('#first-invoice-recipient', 'ArrowRight');
+    // It ends without being sent, while the company is still on its way.
+    $page->script("(() => { const stop = window.Livewire.interceptAction(({ action }) => action.cancel()); window.Livewire.fireAction({$wire}, '\$refresh', [], { async: true }).catch(() => {}); stop(); })()");
+
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 0, 'value' => '']);
+
+    waitUntil($page, "window.watched.placeholder === 'Papierfink KG'");
+
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 1, 'value' => 'Papierfink KG']);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('does not wait for a poll that Livewire cancelled, as a request was on its way', function (): void {
+    $page = visit('/late')->assertPathIs('/late');
+    waitUntil($page, 'window.isScriptLoaded === true');
+    $page->script(<<<'JS'
+        (() => {
+            const send = window.fetch;
+
+            window.requests = 0;
+            window.answers = 0;
+            window.cancelled = 0;
+            window.fetch = async (...request) => {
+                window.requests++;
+                await new Promise((go) => setTimeout(go, 500));
+
+                return send(...request).finally(() => window.answers++);
+            };
+            window.Livewire.interceptAction(({ action }) => { action.isCancelled() && window.cancelled++; });
+            document.querySelector('#first-company').insertAdjacentHTML('afterend', '<div id="poll" wire:poll.100ms></div>');
+        })()
+        JS);
+
+    // The first poll is on its way, and Livewire cancels those that follow.
+    waitUntil($page, 'window.cancelled > 0');
+    $page->script("document.querySelector('#poll')?.remove()");
+    waitUntil($page, 'window.answers === window.requests');
+    $page->wait(0.3);
+    watchField($page, '#first-invoice-recipient');
+    $page->keys('#first-invoice-recipient', 'ArrowRight');
+
+    expect(outcomeOfKey($page))->toBe(['taken' => true, 'inputs' => 1, 'value' => 'Blautal Bau GmbH'])
+        ->and($page->script('[window.requests, window.answers]'))->toBe([1, 1]);
+
+    $page->assertNoJavaScriptErrors();
+});
 
 it('leaves a field alone that was filled or left before the answer came', function (string $meanwhile, string $value): void {
     $page = visit('/late')->assertPathIs('/late');

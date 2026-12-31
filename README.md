@@ -85,7 +85,7 @@ Everywhere else the key does what it always does:
 - while an input method is composing,
 - when a component around the field has taken the key already.
 
-If the placeholder follows another field and Livewire still waits for the answer about that one, the placeholder on screen could be outdated. The script then waits for the answer and takes over what applies after it, unless the field holds something or has lost the focus by then. It waits only for requests of the Livewire component the field belongs to, not for those of a component around it, and for all of them if several are on their way. A request that fails or is cancelled brings no answer: nothing is taken over then, and the next press of the key takes what the field shows.
+If the placeholder follows another field and Livewire still waits for the answer about that one, the placeholder on screen could be outdated. The script then waits for the answer and takes over what applies after it, unless the field holds something or has lost the focus by then. That holds from the moment the other field reports its change: Livewire collects changes for a few milliseconds before it sends them, and holds one back while another request of the component is on its way. The script waits only for the Livewire component the field belongs to, not for a component around it, and for everything that is unsent or on its way there. Should Livewire never send a change, the key takes nothing over in that component until the page is loaded anew. A request that fails or is cancelled brings no answer: nothing is taken over then, and the next press of the key takes what the field shows.
 
 ## Which fields are marked
 
@@ -144,7 +144,7 @@ The script is one file without imports and without a build step. A page that ren
 import '../../vendor/mmoollllee/filament-fallback-placeholder/resources/js/fallback-placeholder.js'
 ```
 
-It works with and without Livewire on the page, whether Livewire starts before or after it, and registers itself only once when a page loads it both ways. It knows of a Livewire request from the moment it is loaded: for one that was on its way before, it does not wait. An input needs nothing but the mark and a placeholder:
+It works with and without Livewire on the page, whether Livewire starts before or after it, and registers itself only once when a page loads it both ways. It knows of a Livewire change or request from the moment it is loaded: for one that was on its way before, it does not wait. An input needs nothing but the mark and a placeholder:
 
 ```html
 <input data-fallback-placeholder placeholder="Blautal Bau GmbH">
